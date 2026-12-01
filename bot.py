@@ -62,7 +62,7 @@ ADMIN_ID = (
 START_MESSAGE = """
 <b>Hey {username} I am a Auto Acceptor who can approve request instantly. I can approve your channel or group join requests.😉</b>
 
-Powered By : @AnimeNetworkTamil
+<b>Powered By : @AnimeNetworkTamil</b>
 """
 
 if not BOT_TOKEN or BOT_TOKEN == "your_bot_token_here":
