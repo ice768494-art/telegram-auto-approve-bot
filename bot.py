@@ -9,7 +9,11 @@ import html
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, Router, types
 from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramRetryAfter,
+)
 from aiogram.filters import Command
 from aiohttp import web
 
@@ -85,6 +89,16 @@ def init_db():
                 )
             """)
 
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS pending_requests (
+                    chat_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    chat_title TEXT,
+                    requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (chat_id, user_id)
+                )
+            """)
+
         logger.info("Database initialized successfully.")
 
     except Exception as e:
@@ -119,6 +133,50 @@ def get_all_users():
 
     except Exception as e:
         logger.error(f"Error fetching users: {e}")
+        return []
+
+
+def add_pending(chat_id: int, user_id: int, chat_title: str = None):
+    try:
+        with sqlite3.connect(DB_FILE) as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO pending_requests
+                (chat_id, user_id, chat_title)
+                VALUES (?, ?, ?)
+                """,
+                (chat_id, user_id, chat_title)
+            )
+    except Exception as e:
+        logger.error(f"Error saving pending request {user_id}: {e}")
+
+
+def remove_pending(chat_id: int, user_id: int):
+    try:
+        with sqlite3.connect(DB_FILE) as conn:
+            conn.execute(
+                "DELETE FROM pending_requests WHERE chat_id = ? AND user_id = ?",
+                (chat_id, user_id)
+            )
+    except Exception as e:
+        logger.error(f"Error removing pending request {user_id}: {e}")
+
+
+def get_pending(chat_id: int = None):
+    try:
+        with sqlite3.connect(DB_FILE) as conn:
+            if chat_id is None:
+                rows = conn.execute(
+                    "SELECT chat_id, user_id FROM pending_requests"
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT chat_id, user_id FROM pending_requests WHERE chat_id = ?",
+                    (chat_id,)
+                ).fetchall()
+        return rows
+    except Exception as e:
+        logger.error(f"Error fetching pending requests: {e}")
         return []
 
 
@@ -204,6 +262,9 @@ async def handle_chat_join_request(request: types.ChatJoinRequest):
 
     logger.info(f"Join request received from {user_name_info}")
 
+    # Remember the request until it is approved (used by /acceptold)
+    add_pending(chat.id, user.id, chat.title)
+
     # Send welcome image
     try:
         pm_chat_id = getattr(request, "user_chat_id", user.id)
@@ -227,6 +288,7 @@ async def handle_chat_join_request(request: types.ChatJoinRequest):
     if AUTO_APPROVE:
         try:
             await request.approve()
+            remove_pending(chat.id, user.id)
             logger.info(f"Successfully approved {user_name_info}")
 
         except TelegramAPIError as e:
@@ -323,6 +385,112 @@ async def cmd_broadcast(message: types.Message):
         f"👤 Total users: {len(users)}\n"
         f"✔️ Successful: {success_count}\n"
         f"❌ Failed: {fail_count}"
+    )
+
+
+# ==============================
+# ACCEPT OLD PENDING REQUESTS COMMAND
+# ==============================
+
+# Telegram errors that mean the request no longer exists / is already handled
+STALE_REQUEST_ERRORS = (
+    "USER_ALREADY_PARTICIPANT",
+    "HIDE_REQUESTER_MISSING",
+    "USER_CHANNELS_TOO_MUCH",
+    "PARTICIPANT_ID_INVALID",
+)
+
+
+@router.message(Command("acceptold"))
+async def cmd_acceptold(message: types.Message):
+
+    if not ADMIN_ID or not message.from_user or message.from_user.id != ADMIN_ID:
+        await message.answer(
+            "⚠️ You are not authorized to use this command."
+        )
+        return
+
+    # Optional argument: /acceptold <chat_id>
+    parts = (message.text or "").split(maxsplit=1)
+    target_chat = None
+
+    if len(parts) > 1:
+        try:
+            target_chat = int(parts[1].strip())
+        except ValueError:
+            await message.answer(
+                "Usage: /acceptold\n"
+                "Or: /acceptold -1001234567890 (approve one chat only)"
+            )
+            return
+
+    pending = get_pending(target_chat)
+
+    if not pending:
+        await message.answer("✅ No pending requests found.")
+        return
+
+    status_message = await message.answer(
+        f"⏳ Approving {len(pending)} pending requests..."
+    )
+
+    approved = 0
+    failed = 0
+    stale = 0
+
+    for chat_id, user_id in pending:
+
+        await asyncio.sleep(0.05)
+
+        for attempt in range(3):
+            try:
+                await bot.approve_chat_join_request(
+                    chat_id=chat_id,
+                    user_id=user_id
+                )
+                remove_pending(chat_id, user_id)
+                approved += 1
+                break
+
+            except TelegramRetryAfter as e:
+                logger.warning(f"Flood limit hit, sleeping {e.retry_after}s")
+                await asyncio.sleep(e.retry_after + 1)
+                continue
+
+            except TelegramBadRequest as e:
+                if any(err in str(e) for err in STALE_REQUEST_ERRORS):
+                    # Already approved/declined/left - drop it from the queue
+                    remove_pending(chat_id, user_id)
+                    stale += 1
+                else:
+                    logger.warning(
+                        f"Approve failed for {user_id} in {chat_id}: {e}"
+                    )
+                    failed += 1
+                break
+
+            except TelegramAPIError as e:
+                logger.warning(
+                    f"Approve failed for {user_id} in {chat_id}: {e}"
+                )
+                failed += 1
+                break
+
+            except Exception as e:
+                logger.error(
+                    f"Unexpected error approving {user_id} in {chat_id}: {e}"
+                )
+                failed += 1
+                break
+        else:
+            failed += 1  # all retries hit flood limit
+
+    await status_message.edit_text(
+        f"✅ Accept Old Completed!\n\n"
+        f"📋 Total pending: {len(pending)}\n"
+        f"✔️ Approved: {approved}\n"
+        f"♻️ Already handled/expired: {stale}\n"
+        f"❌ Failed: {failed}"
     )
 
 

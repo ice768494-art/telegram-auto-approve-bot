@@ -92,3 +92,16 @@ Telegram has strict privacy policies to prevent spam.
 To ensure all users can receive your private messages:
 1. **Pin a message** in your channel advising users to first click "Start" on your bot (e.g., `@MyAutoJoinApproverBot`) before trying to join.
 2. Or, mention it in the welcome description of your invite links.
+
+---
+
+## Accepting Old Pending Requests (`/acceptold`)
+
+The bot saves every join request it receives in a local `pending_requests` table and removes it once approved. If requests pile up (for example `AUTO_APPROVE=false`, the bot was offline, or an approval failed), the owner (`ADMIN_ID`) can send:
+
+- `/acceptold` — approve all saved pending requests in every chat
+- `/acceptold -1001234567890` — approve pending requests of one chat only
+
+The bot replies with a summary (approved / already handled / failed).
+
+**Limitation:** the Telegram Bot API cannot list requests the bot never saw. Only requests received while this version is running are tracked.
