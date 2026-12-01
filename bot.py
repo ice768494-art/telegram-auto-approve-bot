@@ -42,9 +42,9 @@ BOT_TOKEN = os.getenv("BOT_TOKEN")
 
 
 WELCOME_MESSAGE = """
-<b>Welcome To Our Channel ⚡</b>
+<b>Welcome🌼 I accepted you🪄
 
-Powered By : @AnimeNetworkTamil
+With Love by @YoruichiTheBlackCat </b>🐈‍⬛🤍
 """
 
 WELCOME_IMAGE = "https://imgyx.pages.dev/WnRUf"
@@ -68,9 +68,13 @@ ADMIN_ID = (
 )
 
 START_MESSAGE = """
-<b>Hey {username} I am a Auto Acceptor who can approve request instantly. I can approve your channel or group join requests.😉</b>
+<b>Hey @YoruichiTheBlackCat I am a Cat Bot who can approve request instantly. I can approve your channel or group join requests.😉
+<blockquote>
+➲ Add bot as admin
+➲ Enable Join Requests
+➲ It will approve instantly</blockquote>
 
-Powered By : @AnimeNetworkTamil
+<b>With love by - @YoruichiTheBlackCat</b> 🐈‍⬛🤍
 """
 
 if not BOT_TOKEN or BOT_TOKEN == "your_bot_token_here":
