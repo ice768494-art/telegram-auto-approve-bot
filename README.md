@@ -95,13 +95,19 @@ To ensure all users can receive your private messages:
 
 ---
 
-## Accepting Old Pending Requests (`/acceptold`)
+## Accepting Old Pending Requests
 
-The bot saves every join request it receives in a local `pending_requests` table and removes it once approved. If requests pile up (for example `AUTO_APPROVE=false`, the bot was offline, or an approval failed), the owner (`ADMIN_ID`) can send:
+### 1. Connect a chat first
+1. Add the bot to your group/channel as admin with the **Invite Users** permission.
+2. Send the bot a private message (as `ADMIN_ID`):
+   - `/connect -1001234567890` or `/connect @channelusername`
+3. The bot checks it is admin there, then saves the chat.
+- `/chats` lists connected chats and `/disconnect <chat_id>` removes one.
 
-- `/acceptold` — approve all saved pending requests in every chat
-- `/acceptold -1001234567890` — approve pending requests of one chat only
+### 2. Run `/acceptold`
+- `/acceptold` approves pending requests of all connected chats.
+- `/acceptold -1001234567890` approves one connected chat only.
 
-The bot replies with a summary (approved / already handled / failed).
-
-**Limitation:** the Telegram Bot API cannot list requests the bot never saw. Only requests received while this version is running are tracked.
+### How pending requests are found
+1. **Saved by the bot:** every join request the bot receives is stored until approved.
+2. **Optional userbot (for requests made before the bot):** the Bot API cannot list pending requests, but a user account can. Set `API_ID`, `API_HASH` (from https://my.telegram.org) and `SESSION_STRING` (a Telethon StringSession of an account that is admin in the chat). The userbot only *reads* the list; the bot approves.
