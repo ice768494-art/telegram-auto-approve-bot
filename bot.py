@@ -68,7 +68,7 @@ ADMIN_ID = (
 )
 
 START_MESSAGE = """
-<b>Hey @YoruichiTheBlackCat I am a Cat Bot
+<b>Hey {mention} I am a Cat Bot
 who can approve requests instantly.</b>
 
 <blockquote>
