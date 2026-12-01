@@ -68,11 +68,14 @@ ADMIN_ID = (
 )
 
 START_MESSAGE = """
-<b>Hey @YoruichiTheBlackCat I am a Cat Bot who can approve request instantly. I can approve your channel or group join requests.😉
+<b>Hey @YoruichiTheBlackCat I am a Cat Bot
+who can approve requests instantly.</b>
+
 <blockquote>
 ➲ Add bot as admin
 ➲ Enable Join Requests
-➲ It will approve instantly</blockquote>
+➲ It will approve instantly
+</blockquote>
 
 <b>With love by - @YoruichiTheBlackCat</b> 🐈‍⬛🤍
 """
